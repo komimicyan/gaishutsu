@@ -1,0 +1,608 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>外出・帰宅受付</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="外出受付">
+<meta name="theme-color" content="#17667f">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Zen+Maru+Gothic:wght@500;700&display=swap">
+<style>
+:root{
+  --bg:#eef3f3; --surface:#ffffff; --sunk:#e3ebeb; --ink:#1b2a2e; --muted:#5a6d72; --line:#cfdcdd;
+  --accent:#17667f; --accent-ink:#ffffff; --accent-soft:#d6e9ee;
+  --in:#2b7a4b; --in-soft:#dcefe3; --out:#a85f00; --out-soft:#fbead0; --warn:#b3261e; --warn-soft:#f8dedb;
+  --display:"Zen Maru Gothic","BIZ UDPGothic","Hiragino Maru Gothic ProN",sans-serif;
+  --body:"BIZ UDPGothic","Hiragino Sans","Noto Sans JP",sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#121b1d; --surface:#1a2629; --sunk:#223134; --ink:#e4eeef; --muted:#9db1b5; --line:#2f4246;
+  --accent:#5fb3cc; --accent-ink:#0d1a1d; --accent-soft:#1f3d46;
+  --in:#6cc994; --in-soft:#1d3a2a; --out:#f0ad4e; --out-soft:#3d2c12; --warn:#f2867c; --warn-soft:#45201d; color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.6;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-bottom:calc(32px + env(safe-area-inset-bottom,0px));
+  -webkit-tap-highlight-color:transparent}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+.small{font-size:14px}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding-top:calc(12px + env(safe-area-inset-top,0px));padding-bottom:10px;display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.brand h1{font-family:var(--display);font-weight:700;font-size:22px;margin:0;letter-spacing:.04em}
+.clock{font-family:var(--display);font-size:28px;font-weight:700}
+.sync{font-size:13px;padding:2px 10px;border-radius:999px;background:var(--sunk);color:var(--muted)}
+.sync.ok{background:var(--in-soft);color:var(--in)} .sync.wait{background:var(--out-soft);color:var(--out)} .sync.ng{background:var(--warn-soft);color:var(--warn)}
+nav{display:flex;gap:4px;background:var(--sunk);padding:4px;border-radius:12px;flex-wrap:wrap}
+nav a{padding:8px 14px;border-radius:9px;text-decoration:none;color:var(--muted);font-weight:700;font-size:15px}
+nav a[aria-current="page"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+main{max-width:1180px;margin:0 auto;padding-top:18px}
+h2{font-family:var(--display);font-size:20px;margin:0 0 12px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 16px;font-weight:700}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.danger{color:var(--warn);border-color:var(--warn)}
+.btn.sm{padding:5px 10px;font-size:13px}
+.btn:disabled{opacity:.45;cursor:default}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:700;white-space:nowrap}
+.pill.in{background:var(--in-soft);color:var(--in)} .pill.out{background:var(--out-soft);color:var(--out)} .pill.long{background:var(--warn-soft);color:var(--warn)} .pill.wait{background:var(--sunk);color:var(--muted)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px;min-width:0}
+.empty{padding:24px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:14px}
+.banner{background:var(--out-soft);border-radius:10px;padding:10px 14px;margin-bottom:16px;font-size:14px}
+
+/* 受付 */
+.scan-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px}
+@media (max-width:860px){.scan-grid{grid-template-columns:1fr}}
+.scanside{display:flex;flex-direction:column;gap:16px;min-width:0}
+.cam{position:relative;aspect-ratio:4/3;max-width:100%;background:#0b1416;border-radius:18px;overflow:hidden}
+.cam video{width:100%;height:100%;object-fit:cover;display:block}
+.cam video.mirror{transform:scaleX(-1)}
+.cam .frame{position:absolute;inset:16% 26%;border:4px solid rgba(255,255,255,.85);border-radius:18px;box-shadow:0 0 0 2000px rgba(0,0,0,.18);pointer-events:none}
+.cam .hint{position:absolute;left:0;right:0;bottom:12px;text-align:center;color:#fff;font-weight:700;font-size:18px;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+.camstart{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:var(--accent);color:var(--accent-ink);border:0;font-family:var(--display);font-size:28px;font-weight:700;padding:20px;text-align:center}
+.camstart small{font-family:var(--body);font-size:15px;font-weight:400;opacity:.9;max-width:28em}
+.camstart svg{width:64px;height:64px}
+.result{border-radius:16px;padding:18px 20px;background:var(--sunk);min-height:140px;display:flex;flex-direction:column;gap:8px;justify-content:center}
+.result .who{font-family:var(--display);font-size:36px;font-weight:700;line-height:1.2;overflow-wrap:anywhere}
+.result .what{font-size:22px;font-weight:700}
+.result.out{background:var(--out-soft)} .result.out .what{color:var(--out)}
+.result.in{background:var(--in-soft)} .result.in .what{color:var(--in)}
+.result.err{background:var(--warn-soft)} .result.err .what{color:var(--warn)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:8px 15px;font-weight:700}
+.chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.counts{display:flex;gap:10px;margin-bottom:14px}
+.count{flex:1;border-radius:12px;padding:10px 14px;background:var(--sunk)}
+.count b{display:block;font-family:var(--display);font-size:30px;line-height:1.1}
+.count.out b{color:var(--out)} .count.in b{color:var(--in)}
+.feed ol{list-style:none;margin:0;padding:0}
+.feed li{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.feed li:first-child{border-top:0}
+
+/* 在室状況 */
+.board-sec{margin-bottom:26px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.tile{text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.tile .nm{font-weight:700;font-size:18px;overflow-wrap:anywhere}
+.tile .no,.tile .sub{color:var(--muted);font-size:13px}
+.tile.out{border-color:var(--out);border-width:2px} .tile.long{border-color:var(--warn)}
+
+/* 記録 */
+.toolbar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end;margin-bottom:16px}
+.toolbar label,.field{display:flex;flex-direction:column;font-size:13px;color:var(--muted);gap:4px}
+input[type=date],input[type=month],input[type=text],input[type=password],input[type=url],select{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:9px 11px;font-size:16px;color:var(--ink)}
+.tablewrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:14px}
+table{border-collapse:collapse;width:100%;min-width:560px}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--muted);background:var(--sunk)}
+tr:last-child td{border-bottom:0}
+
+/* 利用者 */
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:20px}
+@media (max-width:860px){.cols{grid-template-columns:1fr}}
+textarea{width:100%;min-height:150px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px;font-size:16px}
+.mlist{list-style:none;margin:0;padding:0}
+.mlist li{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.mlist li:first-child{border-top:0}
+.mlist input{width:100%;padding:6px 8px}
+.qrgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-top:14px}
+.qrcard{border:1px dashed #b9c6c8;border-radius:10px;padding:10px;text-align:center;background:#fff;color:#1b2a2e}
+.qrcard svg{width:100%;max-width:120px;height:auto;display:block;margin:0 auto}
+.qrcard .nm{font-weight:700;font-size:15px;overflow-wrap:anywhere}
+
+/* 設定 */
+.settings{max-width:640px;display:flex;flex-direction:column;gap:16px}
+.settings .field input,.settings .field select{width:100%}
+
+/* 手動記録シート */
+.sheet{position:fixed;inset:0;background:rgba(10,20,22,.45);display:flex;align-items:center;justify-content:center;z-index:20;padding:16px}
+.sheet>div{background:var(--surface);border-radius:18px;padding:24px;width:min(460px,100%);display:flex;flex-direction:column;gap:14px}
+.sheet .who{font-family:var(--display);font-size:26px;font-weight:700}
+.big{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.big button{padding:18px;border-radius:12px;font-size:20px;font-weight:700;border:0}
+.big .o{background:var(--out-soft);color:var(--out)} .big .i{background:var(--in-soft);color:var(--in)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:10px;z-index:30;max-width:calc(100% - 32px)}
+
+/* 印刷（QRカード：A4に12枚） */
+#printarea{display:none}
+@media print{
+  @page{size:A4;margin:10mm}
+  body{background:#fff;padding:0}
+  body>*:not(#printarea){display:none!important}
+  #printarea{display:grid;grid-template-columns:repeat(3,1fr);gap:0}
+  #printarea .pc{height:69mm;border:1px dashed #999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2mm;break-inside:avoid;color:#000}
+  #printarea .pc svg{width:42mm;height:42mm}
+  #printarea .pc .no{font-size:10pt;color:#555}
+  #printarea .pc .nm{font-size:16pt;font-weight:700;font-family:var(--body)}
+  #printarea .pc:nth-child(12n){break-after:page}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>外出・帰宅受付</h1>
+    <span class="clock num" id="clock">--:--</span>
+    <span class="sync" id="sync">接続前</span>
+  </div>
+  <nav aria-label="画面">
+    <a href="#scan" data-v="scan">受付</a>
+    <a href="#board" data-v="board">在室状況</a>
+    <a href="#log" data-v="log">記録・Excel</a>
+    <a href="#members" data-v="members">利用者とQR</a>
+    <a href="#settings" data-v="settings">設定</a>
+  </nav>
+</header>
+
+<main>
+  <div class="banner" id="banner" hidden></div>
+
+  <!-- 受付 -->
+  <section data-view="scan">
+    <div class="scan-grid">
+      <div class="scanside">
+        <div class="cam">
+          <video id="video" playsinline muted autoplay></video>
+          <div class="frame" id="frame" hidden></div>
+          <div class="hint" id="camhint" hidden>カードを枠の中にかざしてください</div>
+          <button class="camstart" id="camstart">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>
+            受付をはじめる
+            <small id="camstartnote">押すとカメラが起動します。あとはカードをかざすだけで記録されます。</small>
+          </button>
+        </div>
+        <div class="result" id="result" aria-live="polite"></div>
+      </div>
+      <div class="card feed">
+        <div class="counts">
+          <div class="count out"><span class="muted">外出中</span><b class="num" id="c-out">0</b></div>
+          <div class="count in"><span class="muted">在室</span><b class="num" id="c-in">0</b></div>
+        </div>
+        <h2>今日の記録</h2>
+        <ol id="feed"></ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- 在室状況 -->
+  <section data-view="board" hidden>
+    <div class="board-sec"><h2>外出中 <span class="muted num" id="b-out-n"></span></h2><div class="tiles" id="b-out"></div></div>
+    <div class="board-sec"><h2>在室 <span class="muted num" id="b-in-n"></span></h2><div class="tiles" id="b-in"></div></div>
+    <p class="muted small" id="board-note"></p>
+  </section>
+
+  <!-- 記録 -->
+  <section data-view="log" hidden>
+    <div class="toolbar">
+      <label>表示する日<input type="date" id="logdate"></label>
+      <button class="btn" id="xlsx-day">この日をExcelで保存</button>
+      <label>月<input type="month" id="logmonth"></label>
+      <button class="btn primary" id="xlsx-month">月の記録をExcelで保存</button>
+      <a class="btn" id="sheetlink" href="#" target="_blank" rel="noopener" hidden>スプレッドシートを開く</a>
+    </div>
+    <div class="tablewrap"><table>
+      <thead><tr><th>時刻</th><th>番号</th><th>氏名</th><th>区分</th><th>行き先</th><th></th></tr></thead>
+      <tbody id="logbody"></tbody>
+    </table></div>
+    <p class="muted small">Excelファイルには「記録」（読み取った順）と「外出と帰宅」（外出1回ごとの外出・帰宅時刻と外出時間）の2つのシートが入ります。スプレッドシートからも「ファイル → ダウンロード → Microsoft Excel」で保存できます。</p>
+  </section>
+
+  <!-- 利用者とQR -->
+  <section data-view="members" hidden>
+    <div class="cols">
+      <div class="card">
+        <h2>利用者を追加</h2>
+        <p class="muted small" style="margin-top:0">1行に1人、氏名を入力してください。番号は自動で付きます。</p>
+        <textarea id="newnames" placeholder="山田 花子&#10;佐藤 一郎"></textarea>
+        <div class="row" style="margin-top:10px"><button class="btn primary" id="addbtn">追加する</button><span class="muted small" id="addmsg"></span></div>
+        <h2 style="margin-top:24px">登録済み <span class="muted num" id="m-n"></span></h2>
+        <ul class="mlist" id="mlist"></ul>
+      </div>
+      <div class="card">
+        <h2>QRカード</h2>
+        <p class="muted small" style="margin-top:0">「印刷する」でA4用紙1枚に12人分を印刷します。切り分けてラミネートすると長持ちします。</p>
+        <div class="row"><button class="btn primary" id="printbtn">QRカードを印刷する</button></div>
+        <div class="qrgrid" id="qrgrid"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 設定 -->
+  <section data-view="settings" hidden>
+    <div class="card settings">
+      <h2>設定</h2>
+      <p class="muted small" id="welcome" style="margin:0" hidden>はじめに、Googleスプレッドシート側で発行した「ウェブアプリのURL」と暗証番号を入力してください。</p>
+      <label class="field">ウェブアプリのURL<input type="url" id="s-url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off"></label>
+      <label class="field">暗証番号<input type="password" id="s-pin" inputmode="numeric" autocomplete="off"></label>
+      <label class="field">この端末の名前（記録に残ります）<input type="text" id="s-device" placeholder="玄関iPad"></label>
+      <label class="field">使うカメラ
+        <select id="s-facing"><option value="user">画面側のカメラ（利用者さんが画面を見ながらかざす）</option><option value="environment">背面のカメラ</option></select>
+      </label>
+      <div class="row"><button class="btn primary" id="s-save">保存して接続を確かめる</button><span class="small" id="s-msg"></span></div>
+      <div class="row small"><span class="muted" id="s-queue"></span><button class="btn sm" id="s-flush">今すぐ送る</button></div>
+    </div>
+  </section>
+</main>
+
+<div class="sheet" id="sheet" hidden><div role="dialog" aria-modal="true" aria-labelledby="sh-who">
+  <div><div class="muted num" id="sh-no"></div><div class="who" id="sh-who"></div><div class="muted" id="sh-state"></div></div>
+  <div class="big"><button class="o" id="sh-out">外出する</button><button class="i" id="sh-in">帰宅した</button></div>
+  <div><div class="muted small" style="margin-bottom:6px">行き先（外出のとき）</div><div class="chips" id="sh-dest"></div></div>
+  <button class="btn" id="sh-close">閉じる</button>
+</div></div>
+<div class="toast" id="toast" hidden></div>
+<div id="printarea"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const PREFIX="QRG:";
+const DEFAULT_DESTS=["散歩","通院","買い物","外食","帰省","家族と外出","その他"];
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+let conf=Object.assign({url:"",pin:"",device:"玄関iPad",facing:"user"},LS.get("gk-conf",{}));
+let queue=LS.get("gk-queue",[]);
+let server=Object.assign({members:[],today:[],settings:{longHours:4,dests:DEFAULT_DESTS},sheetUrl:""},LS.get("gk-cache",{}));
+let members=new Map();
+let syncInfo={state:"none",at:0,msg:""};
+let last=null;
+
+const pad=n=>String(n).padStart(2,"0");
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const hm=ms=>{const d=new Date(ms);return `${pad(d.getHours())}:${pad(d.getMinutes())}`};
+const dayStart=ms=>{const d=new Date(ms);return new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime()};
+const dayRange=s=>{const [y,m,d]=s.split("-").map(Number);return [new Date(y,m-1,d).getTime(),new Date(y,m-1,d+1).getTime()]};
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const sorted=()=>[...members.values()].sort((a,b)=>a.no-b.no);
+const longMs=()=>(server.settings?.longHours||4)*3600e3;
+const dests=()=>server.settings?.dests?.length?server.settings.dests:DEFAULT_DESTS;
+const dur=ms=>{const m=Math.round(ms/60000);return m>=60?`${Math.floor(m/60)}時間${m%60}分`:`${m}分`};
+function toast(t){const e=$("#toast");e.textContent=t;e.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>e.hidden=true,3200)}
+
+/* ===== サーバー（Apps Script）とのやり取り ===== */
+const ERR={nourl:"「設定」でウェブアプリのURLを入力してください",network:"インターネットにつながっていません",badresponse:"URLか公開設定が違います（アクセスできるユーザーを「全員」にしてください）",
+  pin:"暗証番号が違います",locked:"暗証番号の間違いが続いたため、10分間使えません",setup:"スプレッドシートの準備（setup の実行）が済んでいません",server:"スプレッドシート側でエラーが起きました"};
+const errText=e=>ERR[e?.code]||"接続できませんでした";
+async function api(action,body={}){
+  if(!conf.url) throw {code:"nourl"};
+  const ctrl=new AbortController(),t=setTimeout(()=>ctrl.abort(),30000);
+  let res;
+  try{res=await fetch(conf.url,{method:"POST",body:JSON.stringify({action,pin:conf.pin,since:dayStart(Date.now()),...body}),signal:ctrl.signal,redirect:"follow"})}
+  catch(e){throw {code:"network"}} finally{clearTimeout(t)}
+  let j;try{j=await res.json()}catch(e){throw {code:"badresponse"}}
+  if(!j.ok) throw {code:j.error||"server",message:j.message};
+  return j;
+}
+function takeState(j){
+  if(!j.members) return;
+  server={members:j.members,today:j.today||[],settings:j.settings||server.settings,sheetUrl:j.sheetUrl||server.sheetUrl};
+  LS.set("gk-cache",server);
+}
+let syncing=false,syncAgain=false;
+async function sync(){
+  if(!conf.url){setSync("none","未設定");return}
+  if(syncing){syncAgain=true;return}
+  syncing=true;
+  try{
+    if(queue.length){
+      while(queue.length){
+        const batch=queue.slice(0,50);
+        const j=await api("record",{events:batch});
+        const done=new Set((j.results||[]).map(r=>r.id));
+        const unknown=(j.results||[]).filter(r=>r.status==="unknown").length;
+        queue=queue.filter(e=>!done.has(e.id));LS.set("gk-queue",queue);
+        takeState(j);
+        if(unknown) toast(`登録されていない利用者の記録が${unknown}件ありました（削除済みの利用者かもしれません）`);
+        if(done.size===0) break;
+      }
+    }else{
+      takeState(await api("state"));
+    }
+    setSync("ok");
+  }catch(e){setSync(e.code==="network"?"wait":"ng",errText(e))}
+  finally{
+    syncing=false;compute();render();
+    if(syncAgain){syncAgain=false;sync()}
+  }
+}
+function setSync(state,msg=""){
+  syncInfo={state,at:Date.now(),msg};
+  const el=$("#sync");el.className="sync";
+  if(state==="ok"&&!queue.length){el.classList.add("ok");el.textContent=`同期 ${hm(Date.now())}`}
+  else if(state==="ok"||state==="wait"){el.classList.add("wait");el.textContent=queue.length?`送信待ち ${queue.length}件`:"接続待ち"}
+  else if(state==="ng"){el.classList.add("ng");el.textContent="接続できません"}
+  else el.textContent=msg||"接続前";
+  const b=$("#banner");
+  if(state==="ng"){b.textContent=msg+(queue.length?`（送信待ち ${queue.length}件はこの端末に保存されています）`:"");b.hidden=false}
+  else if(state==="wait"&&queue.length){b.textContent=`インターネットにつながっていません。記録 ${queue.length}件はこの端末に保存し、つながったら自動で送ります。`;b.hidden=false}
+  else b.hidden=true;
+  $("#s-queue").textContent=queue.length?`送信待ちの記録：${queue.length}件`:"送信待ちの記録はありません";
+}
+
+/* ===== 状態の計算 ===== */
+function compute(){
+  members=new Map(server.members.map(m=>[m.id,{...m}]));
+  for(const ev of queue){const m=members.get(ev.memberId);if(m&&ev.at>=(m.since||0)){m.status=ev.type;m.since=ev.at;m.dest=ev.type==="out"?ev.dest:""}}
+}
+function todayLogs(){
+  const s=dayStart(Date.now()),ids=new Set(queue.map(e=>e.id));
+  return [...server.today.filter(l=>l.at>=s&&!ids.has(l.id)),...queue.filter(e=>e.at>=s).map(e=>({...e,pending:true}))].sort((a,b)=>b.at-a.at);
+}
+
+/* ===== 描画 ===== */
+function render(){
+  const all=sorted(),out=all.filter(m=>m.status==="out").sort((a,b)=>a.since-b.since),ins=all.filter(m=>m.status!=="out"),now=Date.now();
+  $("#c-out").textContent=out.length;$("#c-in").textContent=ins.length;
+  $("#b-out-n").textContent=`${out.length}人`;$("#b-in-n").textContent=`${ins.length}人`;
+  const tile=m=>{const long=m.status==="out"&&now-m.since>longMs();
+    return `<button class="tile ${m.status==="out"?"out":""} ${long?"long":""}" data-id="${esc(m.id)}"><span class="no num">No.${m.no}</span><span class="nm">${esc(m.name)}</span>
+    ${m.status==="out"?`<span class="sub num"><span class="pill ${long?"long":"out"}">外出 ${hm(m.since)}〜</span> ${esc(m.dest||"")}</span>`:`<span class="sub num">${m.since?`帰宅 ${hm(m.since)}`:"在室"}</span>`}</button>`};
+  $("#b-out").innerHTML=out.length?out.map(tile).join(""):`<div class="empty">外出中の人はいません</div>`;
+  $("#b-in").innerHTML=ins.length?ins.map(tile).join(""):`<div class="empty">${all.length?"全員外出中です":"「利用者とQR」から利用者を登録してください"}</div>`;
+  $("#board-note").textContent=`名前を押すと、手動で外出・帰宅を記録できます。${server.settings?.longHours||4}時間以上外出している人は赤枠で表示します。`;
+  const tl=todayLogs();
+  $("#feed").innerHTML=tl.length?tl.slice(0,50).map(l=>`<li><span class="num" style="font-weight:700">${hm(l.at)}</span><span>${esc(l.name)}${l.dest?` <span class="muted small">${esc(l.dest)}</span>`:""}${l.pending?` <span class="pill wait">送信待ち</span>`:""}</span><span class="pill ${l.type}">${l.type==="out"?"外出":"帰宅"}</span></li>`).join(""):`<li style="display:block" class="muted">まだ記録はありません</li>`;
+  const sl=$("#sheetlink");if(server.sheetUrl){sl.href=server.sheetUrl;sl.hidden=false}
+  renderMembers(all);
+  if(!$("[data-view=log]").hidden&&logView.date===ymd(new Date())) renderLog();
+}
+function renderMembers(all){
+  $("#m-n").textContent=`${all.length}人`;
+  const focused=document.activeElement?.closest?.("#mlist");
+  if(!focused) $("#mlist").innerHTML=all.length?all.map(m=>`<li><span class="num muted">No.${m.no}</span><input type="text" id="nm-${esc(m.id)}" value="${esc(m.name)}" aria-label="No.${m.no}の氏名"><span class="row"><button class="btn sm" data-save="${esc(m.id)}">保存</button><button class="btn sm danger" data-rm="${esc(m.id)}">削除</button></span></li>`).join(""):`<li style="display:block" class="muted">まだ登録されていません</li>`;
+  const key=all.map(m=>m.id+m.name+m.no).join("|");if(key===renderMembers.k)return;renderMembers.k=key;
+  $("#qrgrid").innerHTML=all.length?all.map(m=>`<div class="qrcard">${qrSvg(PREFIX+m.id)}<div class="num small">No.${m.no}</div><div class="nm">${esc(m.name)}</div></div>`).join(""):`<div class="empty" style="grid-column:1/-1">利用者を追加すると、ここにQRカードが並びます</div>`;
+  $("#printarea").innerHTML=all.map(m=>`<div class="pc">${qrSvg(PREFIX+m.id)}<div class="no">No.${m.no}</div><div class="nm">${esc(m.name)}</div></div>`).join("");
+}
+function qrSvg(text){
+  const q=qrcode(0,"M");q.addData(text);q.make();const n=q.getModuleCount(),m=4,s=n+m*2;let d="";
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))d+=`M${c+m} ${r+m}h1v1h-1z`;
+  return `<svg viewBox="0 0 ${s} ${s}" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges"><rect width="${s}" height="${s}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+}
+
+/* ===== 画面の切り替え ===== */
+const VIEWS=["scan","board","log","members","settings"];
+function route(){
+  let v=(location.hash||"").slice(1);
+  if(!conf.url&&v!=="settings"){v="settings"}
+  if(!VIEWS.includes(v))v="scan";
+  document.querySelectorAll("[data-view]").forEach(s=>s.hidden=s.dataset.view!==v);
+  document.querySelectorAll("nav a").forEach(a=>a.dataset.v===v?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
+  $("#welcome").hidden=!!conf.url;
+  if(v==="log") loadLog();
+  if(v!=="scan"&&camOn) stopCam(true);
+}
+addEventListener("hashchange",route);
+
+/* ===== カメラで読み取り ===== */
+const video=$("#video"),grab=document.createElement("canvas"),gctx=grab.getContext("2d",{willReadFrequently:true});
+let stream=null,camOn=false,camWanted=false,scanTimer=0,wake=null;
+async function startCam(){
+  unlockAudio();camWanted=true;
+  if(!navigator.mediaDevices?.getUserMedia){camNote("このブラウザではカメラを使えません。iPadのSafariで開いてください。");return}
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:conf.facing,width:{ideal:1280},height:{ideal:720}},audio:false})}
+  catch(e){camNote(e.name==="NotAllowedError"?"カメラの使用が許可されていません。iPadの「設定」→「Safari」→「カメラ」を「許可」にしてから、もう一度押してください。":"カメラを起動できませんでした。もう一度押してください。");return}
+  video.srcObject=stream;video.classList.toggle("mirror",conf.facing==="user");
+  try{await video.play()}catch(e){}
+  camOn=true;$("#camstart").hidden=true;$("#frame").hidden=false;$("#camhint").hidden=false;
+  idleResult();keepAwake();scanLoop();
+}
+function stopCam(keepWanted){
+  camOn=false;clearTimeout(scanTimer);stream?.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;
+  $("#camstart").hidden=false;$("#frame").hidden=true;$("#camhint").hidden=true;
+  if(!keepWanted)camWanted=false;
+}
+function camNote(t){$("#camstartnote").textContent=t}
+function scanLoop(){
+  if(!camOn)return;
+  if(video.readyState>=2&&$("#sheet").hidden){
+    const w=video.videoWidth,h=video.videoHeight,s=Math.min(1,720/Math.max(w,h));
+    grab.width=Math.round(w*s);grab.height=Math.round(h*s);gctx.drawImage(video,0,0,grab.width,grab.height);
+    const r=jsQR(gctx.getImageData(0,0,grab.width,grab.height).data,grab.width,grab.height,{inversionAttempts:"dontInvert"});
+    if(r&&r.data) handleCode(r.data);
+  }
+  scanTimer=setTimeout(scanLoop,180);
+}
+async function keepAwake(){try{wake=await navigator.wakeLock?.request("screen")}catch(e){}}
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden){if(camOn)stopCam(true)}
+  else{sync();if(camWanted&&!$("[data-view=scan]").hidden)startCam()}
+});
+$("#camstart").addEventListener("click",startCam);
+
+/* USB / Bluetooth のQRスキャナー（キーボード入力として届く） */
+let kb="",kbT=0;
+addEventListener("keydown",e=>{if(e.target.closest?.("input,textarea,select"))return;const n=Date.now();if(n-kbT>150)kb="";kbT=n;
+  if(e.key==="Enter"){if(kb.startsWith(PREFIX)){e.preventDefault();document.activeElement?.blur?.();if(location.hash!=="#scan")location.hash="#scan";unlockAudio();handleCode(kb)}kb="";return}
+  if(e.key.length===1)kb+=e.key});
+
+/* ===== 記録 ===== */
+let lastSeen={code:"",t:0};
+function handleCode(text){
+  const t=text.trim(),n=Date.now();
+  if(t===lastSeen.code&&n-lastSeen.t<10000){lastSeen.t=n;return}   // 同じカードは10秒間読み直さない
+  lastSeen={code:t,t:n};
+  if(!t.startsWith(PREFIX)){beep("err");return showResult({kind:"err",what:"受付用のカードではありません"})}
+  const m=members.get(t.slice(PREFIX.length));
+  if(!m){beep("err");return showResult({kind:"err",what:"登録されていないカードです",note:members.size?"削除された利用者のカードかもしれません":"利用者の一覧をまだ読み込めていません。インターネット接続を確認してください"})}
+  record(m,m.status==="out"?"in":"out");
+}
+function record(m,type,dest=""){
+  const prevSince=m.since||0;
+  const ev={id:"e"+Date.now().toString(36)+Math.random().toString(36).slice(2,8),memberId:m.id,no:m.no,name:m.name,type,at:Date.now(),dest,device:conf.device||""};
+  queue.push(ev);LS.set("gk-queue",queue);compute();render();
+  last={id:ev.id,memberId:m.id};
+  beep(type);
+  showResult({kind:type,who:m.name,no:m.no,
+    what:type==="out"?`いってらっしゃい　外出 ${hm(ev.at)}`:`おかえりなさい　帰宅 ${hm(ev.at)}`,
+    away:type==="in"&&prevSince?ev.at-prevSince:0,dest:type==="out",undo:true});
+  sync();
+}
+let idleT=0;
+function showResult(o){
+  const r=$("#result");r.className="result "+(o.kind||"");
+  r.innerHTML=`${o.who?`<div class="muted num">No.${o.no}</div><div class="who">${esc(o.who)} さん</div>`:""}<div class="what num">${esc(o.what)}</div>
+  ${o.away?`<div class="muted num">外出していた時間　${dur(o.away)}</div>`:""}
+  ${o.note?`<div class="muted">${esc(o.note)}</div>`:""}
+  ${o.dest?`<div><div class="muted small" style="margin-bottom:6px">行き先を選べます（選ばなくても記録済みです）</div><div class="chips">${dests().map(d=>`<button class="chip" data-dest="${esc(d)}" aria-pressed="false">${esc(d)}</button>`).join("")}</div></div>`:""}
+  ${o.undo?`<div class="row"><button class="btn" id="undo">間違えたので取り消す</button></div>`:""}`;
+  clearTimeout(idleT);idleT=setTimeout(idleResult,o.undo?30000:6000);
+}
+function idleResult(){const r=$("#result");r.className="result";
+  r.innerHTML=camOn?`<div class="what">カードをカメラにかざしてください</div><div class="muted small">外出中の人がかざすと「帰宅」、在室の人なら「外出」として記録します。</div>`
+  :`<div class="what muted">「受付をはじめる」を押してください</div><div class="muted small">QRスキャナーをつないでいる場合は、そのまま読み取れます。</div>`}
+$("#result").addEventListener("click",async e=>{
+  const d=e.target.closest("[data-dest]");
+  if(d&&last){e.currentTarget.querySelectorAll("[data-dest]").forEach(b=>b.setAttribute("aria-pressed",b===d));
+    clearTimeout(idleT);idleT=setTimeout(idleResult,8000);
+    const q=queue.find(x=>x.id===last.id);
+    if(q){q.dest=d.dataset.dest;LS.set("gk-queue",queue);compute();render()}
+    else{try{await api("setDest",{id:last.id,dest:d.dataset.dest});sync()}catch(err){toast("行き先を保存できませんでした："+errText(err))}}
+  }
+  if(e.target.id==="undo"&&last){
+    const l=last;last=null;lastSeen={code:"",t:0};
+    const i=queue.findIndex(x=>x.id===l.id);
+    if(i>=0){queue.splice(i,1);LS.set("gk-queue",queue);compute();render();showResult({kind:"",what:"取り消しました"})}
+    else{try{takeState(await api("undo",{id:l.id}));compute();render();showResult({kind:"",what:"取り消しました"})}catch(err){toast("取り消せませんでした："+errText(err))}}
+  }
+});
+
+/* 音 */
+let actx=null;
+function unlockAudio(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}}
+function beep(type){if(!actx)return;const seq=type==="out"?[784,1046]:type==="in"?[1046,784,1318]:[220,220];let t=actx.currentTime;
+  seq.forEach(f=>{const o=actx.createOscillator(),g=actx.createGain();o.type="sine";o.frequency.value=f;o.connect(g);g.connect(actx.destination);
+    g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.35,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.16);o.start(t);o.stop(t+.18);t+=.17})}
+
+/* ===== 手動記録 ===== */
+let sheetM=null,sheetDest="";
+function openSheet(id){const m=members.get(id);if(!m)return;sheetM=m;sheetDest="";
+  $("#sh-no").textContent=`No.${m.no}`;$("#sh-who").textContent=m.name+" さん";
+  $("#sh-state").textContent=m.status==="out"?`外出中（${hm(m.since)}から${m.dest?"・"+m.dest:""}）`:"在室";
+  $("#sh-dest").innerHTML=dests().map(d=>`<button class="chip" data-d="${esc(d)}" aria-pressed="false">${esc(d)}</button>`).join("");
+  $("#sheet").hidden=false;$("#sh-out").focus()}
+$("#sh-dest").addEventListener("click",e=>{const b=e.target.closest("[data-d]");if(!b)return;sheetDest=b.getAttribute("aria-pressed")==="true"?"":b.dataset.d;
+  $("#sh-dest").querySelectorAll("[data-d]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.d===sheetDest))});
+$("#sh-out").onclick=()=>{const m=sheetM;$("#sheet").hidden=true;record(m,"out",sheetDest);toast(`${m.name}さんの外出を記録しました`)};
+$("#sh-in").onclick=()=>{const m=sheetM;$("#sheet").hidden=true;record(m,"in");toast(`${m.name}さんの帰宅を記録しました`)};
+$("#sh-close").onclick=()=>$("#sheet").hidden=true;
+$("#sheet").addEventListener("click",e=>{if(e.target.id==="sheet")$("#sheet").hidden=true});
+document.querySelectorAll("#b-out,#b-in").forEach(el=>el.addEventListener("click",e=>{const t=e.target.closest("[data-id]");if(t)openSheet(t.dataset.id)}));
+
+/* ===== 利用者 ===== */
+$("#addbtn").onclick=async()=>{
+  const names=$("#newnames").value.split(/\n/).map(s=>s.trim()).filter(Boolean);if(!names.length)return;
+  $("#addbtn").disabled=true;$("#addmsg").textContent="追加しています…";
+  try{takeState(await api("addMembers",{names}));compute();render();$("#newnames").value="";$("#addmsg").textContent=`${names.length}人を追加しました`}
+  catch(e){$("#addmsg").textContent="追加できませんでした："+errText(e)}
+  $("#addbtn").disabled=false};
+$("#mlist").addEventListener("click",async e=>{
+  const s=e.target.closest("[data-save]"),r=e.target.closest("[data-rm]");
+  if(s){const v=document.getElementById("nm-"+s.dataset.save).value.trim();if(!v)return;
+    try{takeState(await api("renameMember",{memberId:s.dataset.save,name:v}));s.blur();compute();render();toast("名前を変更しました")}catch(err){toast("保存できませんでした："+errText(err))}}
+  if(r){if(r.dataset.sure!=="1"){r.dataset.sure="1";r.textContent="本当に削除";setTimeout(()=>{r.dataset.sure="";r.textContent="削除"},4000);return}
+    try{takeState(await api("deleteMember",{memberId:r.dataset.rm}));r.blur();compute();render();toast("削除しました（過去の記録は残ります）")}catch(err){toast("削除できませんでした："+errText(err))}}
+});
+$("#printbtn").onclick=()=>{if(!members.size)return toast("先に利用者を追加してください");window.print()};
+
+/* ===== 記録の表示とExcel ===== */
+let logView={date:"",logs:[]};
+async function loadLog(){
+  const v=$("#logdate").value||ymd(new Date());logView.date=v;
+  if(v===ymd(new Date())){renderLog();return}
+  $("#logbody").innerHTML=`<tr><td colspan="6" class="muted">読み込んでいます…</td></tr>`;
+  const [a,b]=dayRange(v);
+  try{const j=await api("logs",{from:a,to:b});if(logView.date!==v)return;logView.logs=j.logs.sort((x,y)=>y.at-x.at);renderLog()}
+  catch(e){$("#logbody").innerHTML=`<tr><td colspan="6" class="muted">読み込めませんでした：${esc(errText(e))}</td></tr>`}
+}
+function renderLog(){
+  const rows=logView.date===ymd(new Date())?todayLogs():logView.logs;
+  $("#logbody").innerHTML=rows.length?rows.map(l=>`<tr><td class="num">${hm(l.at)}</td><td class="num">${l.no??""}</td><td>${esc(l.name)}</td><td><span class="pill ${l.type}">${l.type==="out"?"外出":"帰宅"}</span>${l.pending?` <span class="pill wait">送信待ち</span>`:""}</td><td>${esc(l.dest||"")}</td><td><button class="btn sm" data-del="${esc(l.id)}">削除</button></td></tr>`).join(""):`<tr><td colspan="6" class="muted">この日の記録はありません</td></tr>`;
+}
+$("#logdate").addEventListener("change",loadLog);
+$("#logbody").addEventListener("click",async e=>{const b=e.target.closest("[data-del]");if(!b)return;
+  if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="本当に削除";setTimeout(()=>{b.dataset.sure="";b.textContent="削除"},4000);return}
+  const id=b.dataset.del,i=queue.findIndex(x=>x.id===id);
+  try{
+    if(i>=0){queue.splice(i,1);LS.set("gk-queue",queue)}else{takeState(await api("undo",{id}))}
+    logView.logs=logView.logs.filter(l=>l.id!==id);compute();render();renderLog();toast("記録を削除しました")
+  }catch(err){toast("削除できませんでした："+errText(err))}});
+async function exportXlsx(a,b,label){
+  if(typeof XLSX==="undefined")return toast("Excel出力の部品を読み込めていません。インターネット接続を確認してください");
+  toast("Excelファイルを作っています…");
+  let j;try{j=await api("logs",{from:a,to:b})}catch(e){return toast("記録を読み込めませんでした："+errText(e))}
+  if(!j.logs.length&&!j.pairs.length)return toast(`${label}の記録はありません`);
+  const dt=ms=>{const d=new Date(ms);return `${d.getFullYear()}/${pad(d.getMonth()+1)}/${pad(d.getDate())}`};
+  const s1=[["日付","時刻","番号","氏名","区分","行き先"],...j.logs.sort((x,y)=>x.at-y.at).map(l=>[dt(l.at),hm(l.at),l.no,l.name,l.type==="out"?"外出":"帰宅",l.dest||""])];
+  const s2=[["日付","番号","氏名","外出","帰宅","外出時間（分）","行き先"],...j.pairs.sort((x,y)=>(x.out||x.back)-(y.out||y.back)).map(p=>{
+    const base=p.out||p.back;
+    return [dt(base),p.no,p.name,p.out?hm(p.out):"記録なし",p.back?(dt(p.back)!==dt(base)?dt(p.back)+" ":"")+hm(p.back):"（外出中）",p.minutes===""?"":p.minutes,p.dest||""]})];
+  const wb=XLSX.utils.book_new(),w1=XLSX.utils.aoa_to_sheet(s1),w2=XLSX.utils.aoa_to_sheet(s2);
+  w1["!cols"]=[{wch:12},{wch:7},{wch:6},{wch:16},{wch:6},{wch:12}];
+  w2["!cols"]=[{wch:12},{wch:6},{wch:16},{wch:8},{wch:17},{wch:14},{wch:12}];
+  XLSX.utils.book_append_sheet(wb,w1,"記録");XLSX.utils.book_append_sheet(wb,w2,"外出と帰宅");
+  XLSX.writeFile(wb,`外出帰宅記録_${label}.xlsx`);
+}
+$("#xlsx-month").onclick=()=>{const v=$("#logmonth").value;if(!v)return;const [y,m]=v.split("-").map(Number);exportXlsx(new Date(y,m-1,1).getTime(),new Date(y,m,1).getTime(),`${y}年${m}月`)};
+$("#xlsx-day").onclick=()=>{const v=$("#logdate").value;if(!v)return;const [a,b]=dayRange(v);exportXlsx(a,b,v.replace(/-/g,""))};
+
+/* ===== 設定 ===== */
+function fillSettings(){$("#s-url").value=conf.url;$("#s-pin").value=conf.pin;$("#s-device").value=conf.device;$("#s-facing").value=conf.facing}
+$("#s-save").onclick=async()=>{
+  const url=$("#s-url").value.trim();
+  if(url&&!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(url)){$("#s-msg").textContent="URLは https://script.google.com/macros/s/… で始まり /exec で終わるものを入れてください";return}
+  conf={url,pin:$("#s-pin").value.trim(),device:$("#s-device").value.trim()||"玄関iPad",facing:$("#s-facing").value};LS.set("gk-conf",conf);
+  $("#s-msg").textContent="接続しています…";$("#s-save").disabled=true;
+  try{takeState(await api("state"));compute();render();setSync("ok");$("#s-msg").textContent=`接続できました（利用者 ${server.members.length}人）`;$("#welcome").hidden=true}
+  catch(e){setSync(e.code==="network"?"wait":"ng",errText(e));$("#s-msg").textContent=errText(e)}
+  $("#s-save").disabled=false;
+};
+$("#s-flush").onclick=()=>sync();
+
+/* ===== 起動 ===== */
+function tick(){$("#clock").textContent=hm(Date.now())}
+setInterval(tick,10000);tick();
+setInterval(()=>{if(!document.hidden)sync()},30000);
+setInterval(()=>{if(!$("[data-view=board]").hidden)render()},60000);
+addEventListener("online",sync);
+const now=new Date();$("#logdate").value=ymd(now);$("#logmonth").value=`${now.getFullYear()}-${pad(now.getMonth()+1)}`;
+fillSettings();compute();route();render();idleResult();setSync(conf.url?"none":"none",conf.url?"接続中…":"未設定");sync();
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
